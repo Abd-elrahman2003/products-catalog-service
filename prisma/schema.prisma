@@ -1,0 +1,126 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum OutBoxStatus {
+  PENDING
+  FAILED
+  COMPLETED
+}
+
+enum EventType {
+  PRODUCT_CREATED
+  PRODUCT_UPDATED
+  PRODUCT_DELETED
+  VARIANT_CREATED
+  VARIANT_UPDATED
+  VARIANT_DELETED
+}
+
+model Supplier {
+  id        Int       @id @default(autoincrement())
+  name      String
+
+  products  Product[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@index([name])
+  @@map("suppliers")
+}
+
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String
+  slug      String     @unique
+
+  parentId  Int?       @map("parent_id")
+  parent    Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryHierarchy")
+
+  products  Product[]
+
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  @@index([name])
+  @@index([parentId])
+  @@map("categories")
+}
+
+
+model Product {
+  id          Int       @id @default(autoincrement())
+  name        String
+  description String?
+  thumb       String?   @map("thumb")
+
+  supplierId  Int       @map("supplier_id")
+  categoryId  Int       @map("category_id")
+
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  category    Category @relation(fields: [categoryId], references: [id])
+
+  variants    Variant[]
+
+  totalViews       Int       @default(0) @map("total_views")
+  totalSales       Int       @default(0) @map("total_sales")
+
+
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+
+  @@index([supplierId])
+  @@index([categoryId])
+
+  @@map("products")
+}
+
+model Variant {
+  id          Int      @id @default(autoincrement())
+  productId   Int      @map("product_id")
+
+  sku         String   @unique
+  price       Float
+  stock       Int
+  totalSales  Int      @default(0) @map("total_sales")
+  totalViews  Int      @default(0) @map("total_views")
+  attributes  Json
+  
+  product     Product  @relation(fields: [productId], references: [id])
+
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  
+  @@index([totalSales])
+  @@index([totalViews])
+
+  @@map("variants")
+}
+ 
+model OutBox {
+  id        Int       @id @default(autoincrement())
+  payload   Json
+  event     EventType
+  status    OutBoxStatus    @default(PENDING)
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  @@map("out_box")
+}
+ 
